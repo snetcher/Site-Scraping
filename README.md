@@ -5,7 +5,9 @@ This script collects data from a website, including:
 - Page titles
 - Meta descriptions
 - Meta keywords
-- All content headings (h1-h6)
+- H1 headings
+
+The scraper automatically ignores URL fragments (anchors like #section) to avoid duplicate content and provides more meaningful results.
 
 ## Installation
 
@@ -23,32 +25,34 @@ python scraper.py https://example.com
 
 Additional parameters:
 ```
-python scraper.py https://example.com --output results.csv --max-pages 100 --delay 2 --concurrency 3
+python scraper.py https://example.com --output results.csv --max-pages 100 --delay 2 --concurrency 3 --json-output custom_results.json
+```
+
+Disable JSON output:
+```
+python scraper.py https://example.com --output results.csv --no-json
 ```
 
 ### Parameters
 
 - `url`: Website URL to scan
 - `--output`: Output CSV filename (default: scraping_results.csv)
+- `--json-output`: Output JSON filename (optional)
+- `--no-json`: Disable automatic JSON output (by default, JSON is created with the same name as CSV file)
 - `--max-pages`: Maximum number of pages to scan (default: unlimited)
 - `--delay`: Delay between requests in seconds (default: 1.0)
 - `--concurrency`: Number of concurrent requests (default: 5)
 
 ## Results
 
-Results are saved to a CSV file with the following columns:
+Results are saved to both CSV and JSON files with the following data:
 - url
 - title
 - meta_description
 - meta_keywords
 - h1
-- h2
-- h3
-- h4
-- h5
-- h6
 
-For each heading column (h1-h6), values are separated by the " | " character.
+For the h1 column, multiple values are separated by the " | " character.
 
 ## Converting CSV to HTML
 
