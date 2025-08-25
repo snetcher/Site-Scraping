@@ -5,15 +5,22 @@ import csv
 import time
 import argparse
 import logging
+import sys
+import io
 from concurrent.futures import ThreadPoolExecutor
 from collections import defaultdict
+
+# Fix console encoding for Windows
+if sys.platform == 'win32':
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8')
 
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s',
     handlers=[
-        logging.FileHandler("scraper.log"),
+        logging.FileHandler("scraper.log", encoding='utf-8'),
         logging.StreamHandler()
     ]
 )
