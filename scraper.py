@@ -2,6 +2,7 @@ import requests
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse
 import csv
+import json
 import time
 import argparse
 import logging
@@ -61,8 +62,11 @@ class WebsiteScraper:
     def extract_page_data(self, url):
         """Extract data from a single page"""
         try:
-            logging.info(f"Scraping: {url}")
-            response = self.session.get(url, timeout=30)
+            # Remove fragment (anchor) from URL for logging and storing
+            url_without_fragment = url.split('#')[0]
+            logging.info(f"Scraping: {url_without_fragment}")
+            
+            response = self.session.get(url_without_fragment, timeout=30)
             response.raise_for_status()
             
             soup = BeautifulSoup(response.text, 'html.parser')
@@ -88,12 +92,14 @@ class WebsiteScraper:
             links = []
             for a_tag in soup.find_all('a', href=True):
                 href = a_tag['href']
-                absolute_url = urljoin(url, href)
-                if self.is_valid_url(absolute_url) and absolute_url not in self.visited_urls:
-                    links.append(absolute_url)
+                absolute_url = urljoin(url_without_fragment, href)
+                # Remove fragment from the absolute URL
+                absolute_url_without_fragment = absolute_url.split('#')[0]
+                if self.is_valid_url(absolute_url_without_fragment) and absolute_url_without_fragment not in self.visited_urls:
+                    links.append(absolute_url_without_fragment)
             
             return {
-                'url': url,
+                'url': url_without_fragment,
                 'title': title,
                 'meta_description': meta_description,
                 'meta_keywords': meta_keywords,
@@ -102,9 +108,10 @@ class WebsiteScraper:
             }
             
         except Exception as e:
-            logging.error(f"Error scraping {url}: {str(e)}")
+            url_without_fragment = url.split('#')[0]
+            logging.error(f"Error scraping {url_without_fragment}: {str(e)}")
             return {
-                'url': url,
+                'url': url_without_fragment,
                 'title': '',
                 'meta_description': '',
                 'meta_keywords': '',
@@ -114,17 +121,22 @@ class WebsiteScraper:
     
     def process_page(self, url):
         """Process a single page and update the to_visit list"""
-        if url in self.visited_urls:
+        # Remove fragment (anchor) from URL to avoid duplicates
+        url_without_fragment = url.split('#')[0]
+        
+        if url_without_fragment in self.visited_urls:
             return
         
-        self.visited_urls.add(url)
+        self.visited_urls.add(url_without_fragment)
         page_data = self.extract_page_data(url)
         self.results.append(page_data)
         
         # Add new URLs to visit
         for link in page_data['links']:
-            if link not in self.visited_urls and link not in self.to_visit:
-                self.to_visit.append(link)
+            # Remove fragment from links as well
+            link_without_fragment = link.split('#')[0]
+            if link_without_fragment not in self.visited_urls and link_without_fragment not in self.to_visit:
+                self.to_visit.append(link_without_fragment)
         
         # Respect the crawl delay
         time.sleep(self.delay)
@@ -176,15 +188,35 @@ class WebsiteScraper:
                 writer.writerow(row)
         
         logging.info(f"Results saved to {filename}")
+        
+    def save_to_json(self, filename):
+        """Save results to JSON file"""
+        data = []
+        for result in self.results:
+            item = {
+                'url': result['url'],
+                'title': result['title'],
+                'meta_description': result['meta_description'],
+                'meta_keywords': result['meta_keywords'],
+                'h1': ' | '.join(result['headings'].get('h1', []))
+            }
+            data.append(item)
+            
+        with open(filename, 'w', encoding='utf-8') as jsonfile:
+            json.dump(data, jsonfile, ensure_ascii=False, indent=2)
+            
+        logging.info(f"Results saved to {filename}")
 
 
 def main():
     parser = argparse.ArgumentParser(description='Website Scraper')
     parser.add_argument('url', help='Base URL to start scraping')
     parser.add_argument('--output', default='scraping_results.csv', help='Output CSV file')
+    parser.add_argument('--json-output', help='Output JSON file (optional)')
     parser.add_argument('--max-pages', type=int, help='Maximum number of pages to scrape')
     parser.add_argument('--delay', type=float, default=1.0, help='Delay between requests in seconds')
     parser.add_argument('--concurrency', type=int, default=5, help='Number of concurrent requests')
+    parser.add_argument('--no-json', action='store_true', help='Disable automatic JSON output')
     
     args = parser.parse_args()
     
@@ -197,6 +229,14 @@ def main():
     
     scraper.crawl()
     scraper.save_to_csv(args.output)
+    
+    # Save to JSON if specified or automatically if not disabled
+    if args.json_output:
+        scraper.save_to_json(args.json_output)
+    elif not args.no_json:
+        # Automatically generate JSON filename from CSV filename
+        json_filename = args.output.rsplit('.', 1)[0] + '.json'
+        scraper.save_to_json(json_filename)
 
 
 if __name__ == "__main__":
