@@ -158,7 +158,7 @@ class WebsiteScraper:
         """Save results to CSV file"""
         with open(filename, 'w', newline='', encoding='utf-8') as csvfile:
             fieldnames = ['url', 'title', 'meta_description', 'meta_keywords', 
-                         'h1', 'h2', 'h3', 'h4', 'h5', 'h6']
+                         'h1']
             writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
             writer.writeheader()
             
@@ -170,10 +170,8 @@ class WebsiteScraper:
                     'meta_keywords': result['meta_keywords']
                 }
                 
-                # Add headings
-                for i in range(1, 7):
-                    key = f'h{i}'
-                    row[key] = ' | '.join(result['headings'].get(key, []))
+                # Add only h1 headings
+                row['h1'] = ' | '.join(result['headings'].get('h1', []))
                 
                 writer.writerow(row)
         
